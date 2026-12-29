@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { clearAdmin, clearCart, dismissNotice, login, logout, notify, saveProduct, toggleWishlist, replaceAccounts, replaceCart, replaceCategories, replaceProducts, replaceWishlist, replaceOrders, replaceVendors, updateAdmin } from './store.js';
+import { clearAdmin, clearCart, dismissNotice, login, logout, notify, saveProduct, toggleWishlist, replaceAccounts, replaceCart, replaceCategories, replaceProducts, replaceWishlist, replaceOrders, replaceVendors } from './store.js';
 import { AuthPage, AccountTools, EmailVerifiedPage, OrderDetail, RegistrationResult, VendorStatus, readFile } from './account.jsx';
 import { CartPage, CheckoutPage, OrderConfirmation, addPiece } from './checkout.jsx';
 import { AdminPortal, VendorPortal } from './portals.jsx';
@@ -38,14 +38,6 @@ export default function App(){
      const [cart,wish,orders,addresses]=await Promise.all([endpoints.cart.show(),endpoints.wishlist.ids(),endpoints.orders.list(),endpoints.addresses.list()]);if(!active)return;
      dispatch(replaceCart(mapCart(cart)));dispatch(replaceWishlist(unwrapList(wish).map(item=>Number(item.id||item.product_id||item))));
      dispatch(replaceOrders(unwrapList(orders).map(mapOrder)));dispatch(replaceAccounts([{...me,addresses:unwrapList(addresses).map(mapAddress)}]));
-   } else if(me.role==='vendor'){
-     const [dash,products,orders]=await Promise.all([endpoints.vendor.dashboard(),endpoints.vendor.products('?per_page=100'),endpoints.vendor.orders('?per_page=100')]);if(!active)return;
-     const profile=me.vendor||me.vendor_profile||{};dispatch(replaceVendors([{...profile,id:profile.id||me.vendor_id,name:profile.business_name||profile.name||me.name,email:me.email,status:profile.status||'approved'}]));
-     dispatch({type:'products/replaceProducts',payload:unwrapList(products).map(mapProduct)});dispatch(replaceOrders(unwrapList(orders).map(mapOrder)));dispatch(updateAdmin({vendorDashboard:unwrapResource(dash)}));
-   } else if(me.role==='admin'){
-     const [dash,products,vendors,customers,orders,categories,coupons,returns,reviews]=await Promise.all([endpoints.admin.dashboard(),endpoints.admin.products('?per_page=100'),endpoints.admin.vendors('?per_page=100'),endpoints.admin.customers('?per_page=100'),endpoints.admin.orders('?per_page=100'),endpoints.admin.categories('?per_page=100'),endpoints.admin.coupons('?per_page=100'),endpoints.admin.returns(),endpoints.admin.reviews('?per_page=100')]);if(!active)return;
-     dispatch(updateAdmin({dashboard:unwrapResource(dash),coupons:unwrapList(coupons),returns:unwrapList(returns),reviews:unwrapList(reviews)}));
-     dispatch({type:'products/replaceProducts',payload:unwrapList(products).map(mapProduct)});dispatch(replaceVendors(unwrapList(vendors)));dispatch(replaceAccounts(unwrapList(customers).map(mapAccount)));dispatch(replaceOrders(unwrapList(orders).map(mapOrder)));dispatch({type:'categories/replaceCategories',payload:unwrapList(categories).map(mapCategory)});
    }
  }catch(err){if(active)dispatch(notify({type:'error',message:`Could not load account data: ${err.message}`}));}})();return()=>{active=false}},[token,user?.id,remember,dispatch]);
  const go=(to)=>{history.pushState({},'',basePath+to);setPath(location.pathname.startsWith(basePath)?location.pathname.slice(basePath.length)||'/':location.pathname);setNavTick(n=>n+1);setMobile(false);window.scrollTo(0,0)};

@@ -55,8 +55,12 @@ export function hasApiConfig() { return Boolean(apiBase); }
 
 async function sendRequest(url, { method, body, auth, file }) {
   if (!apiBase) throw new Error('API URL is not configured. Set VITE_API_URL and restart the app.');
+  if (auth && !bearerToken) {
+    window.dispatchEvent(new Event('marketplace:unauthorized'));
+    throw Object.assign(new Error('Sign in to continue.'), { status: 401, fields: {} });
+  }
   const headers = { Accept: 'application/json', ...tunnelHeaders };
-  if (auth && bearerToken) headers.Authorization = `Bearer ${bearerToken}`;
+  if (auth) headers.Authorization = `Bearer ${bearerToken}`;
   let requestBody = body;
   if (body !== undefined && !(body instanceof FormData)) {
     headers['Content-Type'] = 'application/json';

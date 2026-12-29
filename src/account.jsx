@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { clearAdmin, clearCart, login, logout, notify, replaceAccounts, replaceCart, replaceOrders, replaceWishlist, replaceVendors, saveAccount, saveOrderRequest, upsertOrder } from './store.js';
 import { endpoints, mapCart, mapOrder, setApiToken, unwrapResource } from './api.js';
+import Brand from './Brand.jsx';
 
 export const money = value => '₹' + Number(value || 0).toLocaleString('en-IN');
 export const addressFields = [
@@ -72,7 +73,7 @@ export function AuthPage({go,dispatch,role='customer',initialMode='login',destin
   const storyText=role==='admin'?'Manage your marketplace, products, orders and growth in one place.':vendor?'Grow your fashion business and manage products and orders from your vendor studio.':'Access your orders, wishlist and saved addresses.';
   const panelDescription=role==='admin'?'Access your admin dashboard and manage your store.':vendor?'Access your vendor dashboard and manage your store, products, orders and growth.':'Access your orders, wishlist and exclusive offers.';
   return <main className={`auth-page auth-page-${role}`}><div className="auth-story"><span className="kicker">{role==='admin'?'MARKETPLACE CONTROL':vendor?'VENDOR PORTAL':'WELCOME BACK'}</span><h1>{storyTitle}</h1><span className="auth-story-rule"/><p>{storyText}</p>{vendor&&<ul className="auth-story-points"><li>List your products with ease</li><li>Grow your brand</li><li>Track orders and payments</li></ul>}</div>
-    <div className="auth-panel"><div className="auth-brand-mark">vashistreet<sup>®</sup></div>
+    <div className="auth-panel"><Brand className="auth-brand-mark" centered />
     <h2>{title}</h2><p className="auth-panel-description">{initialMode==='forgot'?'We’ll email a reset link if the account exists.':panelDescription}</p>{role==='admin'&&initialMode==='login'&&<span className="auth-security-pill">♢ &nbsp; Secure admin access</span>}
     <form className="auth-form" onSubmit={submit} key={recovery?'reset':initialMode}>
       {registering && <><label>{vendor?'Owner name':'Full name'}<input name="name" required autoComplete="name"/></label><label>Mobile number<input name="phone" type="tel" required pattern="[+]?[0-9 ]{8,16}"/></label></>}

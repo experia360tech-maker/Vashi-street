@@ -4,6 +4,7 @@ import { clearAdmin, clearCart, dismissNotice, login, logout, notify, saveProduc
 import { AuthPage, AccountTools, EmailVerifiedPage, OrderDetail, RegistrationResult, VendorStatus, readFile } from './account.jsx';
 import { CartPage, CheckoutPage, OrderConfirmation, addPiece } from './checkout.jsx';
 import { AdminPortal, VendorPortal } from './portals.jsx';
+import Brand from './Brand.jsx';
 import { endpoints, hasApiConfig, mapAccount, mapAddress, mapCart, mapCategory, mapOrder, mapProduct, setApiToken, unwrapList, unwrapResource } from './api.js';
 import './app.css';
 
@@ -86,17 +87,15 @@ function SiteHeader({go,mobile,setMobile}) {
  const products=useSelector(s=>s.products.items);
  const [search,setSearch]=useState('');
  const [searchOpen,setSearchOpen]=useState(false);
- const [menu,setMenu]=useState(false);
  const suggestions=search.trim()?products.filter(p=>p.status==='approved'&&isClothingProduct(p,categories)&&p.title.toLowerCase().includes(search.trim().toLowerCase())).slice(0,5):[];
  const audiencePath=audience=>'/category/all?audience='+encodeURIComponent(audience.toLowerCase());
- function visit(to){setMenu(false);setSearchOpen(false);go(to)}
+ function visit(to){setSearchOpen(false);go(to)}
  return <header className="shop-header"><div className="header-wrap">
-   <button className="mobile-trigger" aria-label="Toggle navigation" aria-expanded={mobile} onClick={()=>{setMobile(!mobile);setMenu(false)}}>☰</button>
-   <button className="brand-mark" onClick={()=>visit('/')}>vashistreet<span>®</span></button>
+   <button className="mobile-trigger" aria-label="Toggle navigation" aria-expanded={mobile} onClick={()=>setMobile(!mobile)}>☰</button>
+   <Brand className="brand-mark" onClick={()=>visit('/')} />
    <nav className={mobile?'nav-links open':'nav-links'} aria-label="Store departments">
      {['Women','Men','Kids'].map(audience=><button key={audience} onClick={()=>visit(audiencePath(audience))}>{audience}</button>)}
      <button onClick={()=>visit('/category/all?collection=new-arrivals')}>New Arrivals</button><button onClick={()=>visit('/category/all?collection=sale')}>Sale</button>
-     <button aria-expanded={menu} onClick={()=>setMenu(!menu)}>Shop All ▾</button>
    </nav>
    <div className="header-tools">
      <form className="search-box" role="search" onFocus={()=>setSearchOpen(true)} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setSearchOpen(false)}} onKeyDown={event=>{if(event.key==='Escape')setSearchOpen(false)}} onSubmit={event=>{event.preventDefault();visit('/category/all?q='+encodeURIComponent(search.trim()))}}>
@@ -108,11 +107,10 @@ function SiteHeader({go,mobile,setMobile}) {
      <button className="header-link" aria-label="Shopping bag" onClick={()=>visit('/cart')}>▱<span>Bag</span><i>{cart.reduce((a,x)=>a+x.qty,0)}</i></button>
      <button className="role-menu" onClick={()=>visit(user?.role==='admin'?'/admin':'/vendor')}>Studio ↗</button>
    </div>
-   {menu&&<div className="department-menu"><button className="plain-link" onClick={()=>visit('/category/all')}>All clothing</button>{categories.map(c=><div key={c.name}><button className="plain-link" onClick={()=>visit('/category/'+slug(c.name))}>{c.name}</button>{c.subs.filter(isClothingCategoryName).map(sub=><button key={sub} onClick={()=>visit('/category/'+slug(c.name)+'/'+slug(sub))}>{sub}</button>)}</div>)}</div>}
  </div></header>;
 }
 
-function SiteFooter({go,home=false}){const categories=useSelector(s=>s.categories.items).filter(isAvailableClothingCategory);const dispatch=useDispatch();return <footer className="shop-footer"><div className="footer-top"><div className="footer-pitch"><button className="brand-mark light" onClick={()=>go('/')}>vashistreet<span>®</span></button><p>Clothing, style, and thoughtful finds<br/>for every day.</p>{!home&&<><form onSubmit={e=>{e.preventDefault();dispatch(notify({type:'error',message:'Newsletter sign-up is unavailable because no subscription API is configured.'}))}}><input type="email" required placeholder="Your email address"/><button>Join our edit ↗</button></form><small>New arrivals, thoughtful notes, a little inspiration.</small></>}</div><div><b>SHOP CLOTHING</b>{categories.map(({name:x})=><button key={x} onClick={()=>go('/category/'+slug(x))}>{x}</button>)}</div><div><b>HERE TO HELP</b><button onClick={()=>go('/profile')}>Your account</button><button onClick={()=>go('/profile')}>Orders & returns</button><button onClick={()=>go('/help/delivery')}>Delivery information</button><button onClick={()=>go('/help/faq')}>Frequently asked</button></div><div><b>SELL WITH US</b><button onClick={()=>go('/vendor')}>Vendor studio</button><button onClick={()=>go('/vendor/register')}>Become a seller</button><button onClick={()=>go('/admin')}>Marketplace team</button></div></div><div className="footer-bottom"><span>© 2026 Vashistreet Marketplace</span><span>Independent clothing labels. Made for real life.</span><span>UPI · Visa · Mastercard · COD</span></div></footer>}
+function SiteFooter({go,home=false}){const categories=useSelector(s=>s.categories.items).filter(isAvailableClothingCategory);const dispatch=useDispatch();return <footer className="shop-footer"><div className="footer-top"><div className="footer-pitch"><Brand className="brand-mark light" onClick={()=>go('/')} /><p>Clothing, style, and thoughtful finds<br/>for every day.</p>{!home&&<><form onSubmit={e=>{e.preventDefault();dispatch(notify({type:'error',message:'Newsletter sign-up is unavailable because no subscription API is configured.'}))}}><input type="email" required placeholder="Your email address"/><button>Join our edit ↗</button></form><small>New arrivals, thoughtful notes, a little inspiration.</small></>}</div><div><b>SHOP CLOTHING</b>{categories.map(({name:x})=><button key={x} onClick={()=>go('/category/'+slug(x))}>{x}</button>)}</div><div><b>HERE TO HELP</b><button onClick={()=>go('/profile')}>Your account</button><button onClick={()=>go('/profile')}>Orders & returns</button><button onClick={()=>go('/help/delivery')}>Delivery information</button><button onClick={()=>go('/help/faq')}>Frequently asked</button></div><div><b>SELL WITH US</b><button onClick={()=>go('/vendor')}>Vendor studio</button><button onClick={()=>go('/vendor/register')}>Become a seller</button><button onClick={()=>go('/admin')}>Marketplace team</button></div></div><div className="footer-bottom"><span>© 2026 Vashistreet Marketplace</span><span>Independent clothing labels. Made for real life.</span><span>UPI · Visa · Mastercard · COD</span></div></footer>}
 
 function HomePage({go}) {
  const dispatch=useDispatch();
@@ -123,7 +121,8 @@ function HomePage({go}) {
  const [latest,setLatest]=useState([]),[retrying,setRetrying]=useState(false),[catalogError,setCatalogError]=useState('');
  useEffect(()=>{let active=true;endpoints.products.latest('?per_page=8').then(response=>{if(active)setLatest(unwrapList(response).map(mapProduct))}).catch(()=>{});return()=>{active=false}},[]);
  const browseCategories=categories.flatMap(category=>(category.subs||[]).map((name,index)=>({name,id:category.subIds?.[index],parent:category}))).map(item=>({...item,image:item.parent.image||products.find(product=>item.id!=null&&String(product.categoryId)===String(item.id)&&product.image)?.image||homeHeroImage})).slice(0,4);
- const clothingLatest=latest.filter(product=>isClothingProduct(product,categories));
+ const reportedLatest=latest.filter(product=>isClothingProduct(product,categories));
+ const clothingLatest=reportedLatest.length?reportedLatest:products.slice(0,4);
  const storyProducts=(clothingLatest.length?clothingLatest:products).filter(product=>product.image).slice(0,6);
  const communityProducts=products.filter(product=>product.image).slice(0,6);
  async function retryCatalog(){setRetrying(true);setCatalogError('');try{await endpoints.health();const [catalog,taxonomy,arrivals]=await Promise.all([endpoints.products.list('?per_page=50'),endpoints.categories.list(),endpoints.products.latest('?per_page=8')]);dispatch(replaceProducts(unwrapList(catalog).map(mapProduct)));dispatch(replaceCategories(unwrapList(taxonomy).map(mapCategory)));setLatest(unwrapList(arrivals).map(mapProduct));}catch(error){setCatalogError(error.message)}finally{setRetrying(false)}}
@@ -166,7 +165,7 @@ function ShopPage({go,category,subcategory}) {
  const [page,setPage]=useState(1);
  const update=(key,value)=>{setFilters(old=>({...old,[key]:value}));setPage(1)};
  const base='/category/'+category;
- const source=collection==='new-arrivals'?(collectionProducts||[]):products;
+ const source=collection==='new-arrivals'&&collectionProducts?.length?collectionProducts:products;
  const pool=source.filter(p=>p.status==='approved'&&isClothingProduct(p,categories)&&(category==='all'||category==='wishlist'&&wish.includes(p.id)||slug(p.category)===category||department&&[department.id,...(department.subIds||[])].some(id=>String(id)===String(p.categoryId)||String(id)===String(p.subcategoryId))));
  const matches=pool.filter(p=>
    (!audience||productMatchesAudience(p,audience,categories))&&

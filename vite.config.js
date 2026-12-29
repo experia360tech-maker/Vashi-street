@@ -9,6 +9,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     base: '/Vashi-street/',
     server: {
+      host: '0.0.0.0',
       port: 8776,
       proxy: apiOrigin ? {
         '/api': {

@@ -6,10 +6,46 @@ const apiBase = import.meta.env.DEV ? '/api/v1' : apiOrigin ? `${apiOrigin}/api/
 const tunnelHeaders = apiOrigin && new URL(apiOrigin).hostname.endsWith('.ngrok-free.dev')
   ? { 'ngrok-skip-browser-warning': 'true' } : {};
 let bearerToken;
+const responseCache = new Map();
+const pendingRequests = new Map();
+const CACHE_PREFIX = 'vashistreet-api-cache:';
+const MAX_STALE_MS = 24 * 60 * 60 * 1000;
+
+function readCachedResponse(url, ttl) {
+  let cached = responseCache.get(url);
+  if (!cached) {
+    try {
+      const value = sessionStorage.getItem(CACHE_PREFIX + url);
+      if (value) cached = JSON.parse(value);
+    } catch {}
+    if (cached) responseCache.set(url, cached);
+  }
+  if (!cached || Date.now() - cached.savedAt > Math.max(ttl, MAX_STALE_MS)) return null;
+  return { ...cached, fresh: Date.now() - cached.savedAt <= ttl };
+}
+
+function storeCachedResponse(url, data) {
+  const cached = { savedAt: Date.now(), data };
+  responseCache.set(url, cached);
+  try { sessionStorage.setItem(CACHE_PREFIX + url, JSON.stringify(cached)); } catch {}
+}
+
+export function clearApiCache() {
+  responseCache.clear();
+  try {
+    for (let index = sessionStorage.length - 1; index >= 0; index -= 1) {
+      const key = sessionStorage.key(index);
+      if (key?.startsWith(CACHE_PREFIX)) sessionStorage.removeItem(key);
+    }
+  } catch {}
+}
 
 const imageUrl = value => {
-  const raw = typeof value === 'string' ? value : value?.url || value?.image_url || value?.path || value?.src || '';
-  if (raw && apiOrigin && (raw.startsWith('/') || raw.startsWith('storage/'))) return new URL(raw, `${apiOrigin}/`).toString();
+  const raw = typeof value === 'string' ? value : value?.url || value?.public_url || value?.full_url || value?.image_url || value?.image_path || value?.file_path || value?.path || value?.src || (value?.uuid ? `${apiBase}/images/${encodeURIComponent(value.uuid)}` : '');
+  if (!raw) return '';
+  if (/^(?:data:|https?:\/\/)/i.test(raw)) return raw;
+  if (apiOrigin && /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(raw)) return `${apiBase}/images/${encodeURIComponent(raw)}`;
+  if (apiOrigin) return new URL(raw, `${apiOrigin}/`).toString();
   return raw;
 };
 
@@ -17,7 +53,7 @@ export function setApiToken(token) { bearerToken = token || undefined; }
 export function getApiToken() { return bearerToken; }
 export function hasApiConfig() { return Boolean(apiBase); }
 
-export async function api(path, { method = 'GET', body, auth = true, file = false } = {}) {
+async function sendRequest(url, { method, body, auth, file }) {
   if (!apiBase) throw new Error('API URL is not configured. Set VITE_API_URL and restart the app.');
   const headers = { Accept: 'application/json', ...tunnelHeaders };
   if (auth && bearerToken) headers.Authorization = `Bearer ${bearerToken}`;
@@ -28,7 +64,7 @@ export async function api(path, { method = 'GET', body, auth = true, file = fals
   }
   let response;
   try {
-    response = await fetch(`${apiBase}${path.startsWith('/') ? path : `/${path}`}`, {
+    response = await fetch(url, {
       method, headers, body: requestBody,
     });
   } catch (cause) {
@@ -45,21 +81,46 @@ export async function api(path, { method = 'GET', body, auth = true, file = fals
   return data;
 }
 
+export async function api(path, { method = 'GET', body, auth = true, file = false, cacheTtl = 0 } = {}) {
+  const url = `${apiBase}${path.startsWith('/') ? path : `/${path}`}`;
+  const canCache = method === 'GET' && !auth && !file && cacheTtl > 0;
+  if (!canCache) {
+    const result = await sendRequest(url, { method, body, auth, file });
+    if (method !== 'GET') clearApiCache();
+    return result;
+  }
+
+  const cached = readCachedResponse(url, cacheTtl);
+  if (cached?.fresh) return cached.data;
+  if (pendingRequests.has(url)) return pendingRequests.get(url);
+
+  const request = sendRequest(url, { method, body, auth, file })
+    .then(data => { storeCachedResponse(url, data); return data; })
+    .catch(error => {
+      if (cached) return cached.data;
+      throw error;
+    })
+    .finally(() => pendingRequests.delete(url));
+  pendingRequests.set(url, request);
+  return request;
+}
+
 export function unwrapList(response) {
   const value = response?.data ?? response;
   return Array.isArray(value) ? value : [];
 }
 
 export function mapProduct(product) {
-  const images = Array.isArray(product.images) ? product.images : [];
+  const images = Array.isArray(product.images) ? product.images : Array.isArray(product.media) ? product.media : [];
   return {
     ...product,
     id: product.id,
     slug: product.slug,
     title: product.name,
-    category: product.category?.name || product.category_name || 'Products',
-    categoryId: product.category_id || product.category?.id,
-    subcategory: product.subcategory?.name || '',
+    category: (typeof product.category === 'string' ? product.category : product.category?.name || product.category?.title) || product.category_name || product.category?.data?.name || 'Products',
+    categoryId: product.category_id || product.category?.id || product.category?.data?.id,
+    subcategory: (typeof product.subcategory === 'string' ? product.subcategory : product.subcategory?.name || product.subcategory?.title) || product.subcategory_name || product.sub_category?.name || '',
+    subcategoryId: product.subcategory_id || product.subcategory?.id || product.sub_category?.id,
     price: Number(product.price || 0),
     oldPrice: product.compare_at_price ? Number(product.compare_at_price) : undefined,
     rating: Number(product.rating_average || product.rating || 0),
@@ -67,19 +128,21 @@ export function mapProduct(product) {
     vendor: product.vendor?.business_name || product.vendor_name || '',
     stock: Number(product.stock ?? product.quantity ?? 0),
     status: product.is_active === false ? 'hidden' : (product.status || 'approved'),
-    sizes: product.variants?.map(option => option.variant_size).filter(Boolean) || [],
-    colors: product.variants?.map(option => option.variant_color).filter(Boolean) || [],
-    image: imageUrl(product.image) || imageUrl(product.image_url) || imageUrl(product.primary_image) || imageUrl(images[0]) || '',
+    sizes: [...new Set([product.variant_size, ...(product.variants || []).map(option => option.variant_size)].filter(Boolean))],
+    colors: [...new Set([product.variant_color, ...(product.variants || []).map(option => option.variant_color)].filter(Boolean))],
+    image: imageUrl(product.image) || imageUrl(product.image_url) || imageUrl(product.thumbnail_url) || imageUrl(product.thumbnail) || imageUrl(product.main_image) || imageUrl(product.primary_image) || imageUrl(images[0]) || '',
     tag: product.is_new ? 'Just landed' : '',
   };
 }
 
 export function mapCategory(category) {
+  const nestedChildren = category.children?.data || category.children || category.subcategories?.data || category.subcategories || category.sub_categories || [];
   return {
     ...category,
     name: category.name,
     image: imageUrl(category.image) || imageUrl(category.image_url) || imageUrl(category.cover_image) || imageUrl(category.banner_image),
-    subs: (category.children || category.subcategories || []).map(child => child.name),
+    subs: (Array.isArray(nestedChildren) ? nestedChildren : []).map(child => child.name || child.title).filter(Boolean),
+    subIds: (Array.isArray(nestedChildren) ? nestedChildren : []).map(child => child.id).filter(id => id != null),
   };
 }
 
@@ -123,8 +186,8 @@ export const unwrapResource = response => response?.data ?? response;
 export const endpoints = {
   health:()=>api('/health',{auth:false}),
   auth:{login:(body)=>api('/auth/login',{method:'POST',auth:false,body}),me:()=>api('/auth/me'),logout:()=>api('/auth/logout',{method:'POST'}),register:(body)=>api('/auth/register',{method:'POST',auth:false,body}),vendorRegister:(body)=>api('/auth/vendor/register',{method:'POST',auth:false,body}),forgot:(body)=>api('/auth/forgot-password',{method:'POST',auth:false,body}),reset:(body)=>api('/auth/reset-password',{method:'POST',auth:false,body}),resendEmail:()=>api('/auth/email/resend',{method:'POST'}),verifyEmail:(id,hash,query='')=>api('/auth/email/verify/'+encodeURIComponent(id)+'/'+encodeURIComponent(hash)+query,{auth:false})},
-  products:{list:(query='')=>api('/products'+query,{auth:false}),show:(slug)=>api('/products/'+encodeURIComponent(slug),{auth:false}),reviews:(slug,query='')=>api('/products/'+encodeURIComponent(slug)+'/reviews'+query,{auth:false}),latest:(query='')=>api('/latest-arrivals'+query,{auth:false}),related:(slug,query='')=>api('/products/'+encodeURIComponent(slug)+'/recommendations'+query,{auth:false})},
-  categories:{list:()=>api('/categories',{auth:false}),show:(slug)=>api('/categories/'+encodeURIComponent(slug),{auth:false})},
+  products:{list:(query='')=>api('/products'+query,{auth:false,cacheTtl:60_000}),show:(slug)=>api('/products/'+encodeURIComponent(slug),{auth:false,cacheTtl:120_000}),reviews:(slug,query='')=>api('/products/'+encodeURIComponent(slug)+'/reviews'+query,{auth:false,cacheTtl:60_000}),latest:(query='')=>api('/latest-arrivals'+query,{auth:false,cacheTtl:45_000}),related:(slug,query='')=>api('/products/'+encodeURIComponent(slug)+'/recommendations'+query,{auth:false,cacheTtl:120_000})},
+  categories:{list:()=>api('/categories',{auth:false,cacheTtl:300_000}),show:(slug)=>api('/categories/'+encodeURIComponent(slug),{auth:false,cacheTtl:300_000})},
   cart:{show:()=>api('/cart'),clear:()=>api('/cart',{method:'DELETE'}),add:(body)=>api('/cart/items',{method:'POST',body}),update:(id,body)=>api('/cart/items/'+id,{method:'PUT',body}),remove:(id)=>api('/cart/items/'+id,{method:'DELETE'}),merge:(body)=>api('/cart/merge',{method:'POST',body})},
   addresses:{list:()=>api('/addresses'),show:(id)=>api('/addresses/'+id),create:(body)=>api('/addresses',{method:'POST',body}),update:(id,body,method='PATCH')=>api('/addresses/'+id,{method,body}),remove:(id)=>api('/addresses/'+id,{method:'DELETE'}),setDefault:(id)=>api('/addresses/'+id+'/default',{method:'PATCH'})},
   checkout:(query)=>api('/checkout'+query),orders:{list:()=>api('/orders'),show:(id)=>api('/orders/'+id),create:(body)=>api('/orders',{method:'POST',body}),cancel:(id,body)=>api('/orders/'+id+'/cancel',{method:'POST',body}),invoice:(id)=>api('/orders/'+id+'/invoice',{file:true})},

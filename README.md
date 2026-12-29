@@ -6,7 +6,17 @@
 
 To publish the site, enable GitHub Pages in the repository’s **Settings → Pages** and select **GitHub Actions** as the build and deployment source. After that one-time setup, pushes to `main` deploy through `.github/workflows/deploy-pages.yml`.
 
-React, Vite, and Redux Toolkit marketplace demo for vashistreet. The current storefront still uses browser local storage for app state; the Supabase migration below is the first backend foundation and does not yet connect the UI to a live database.
+React, Vite, and Redux Toolkit marketplace frontend for Vashistreet. The storefront reads products and categories from the Vashistreet API, and sign-in uses its bearer-token authentication endpoints.
+
+## Marketplace API
+
+Set the API origin in the root `.env` file:
+
+```sh
+VITE_API_URL=https://vashi-street-api.onrender.com
+```
+
+The client appends `/api/v1`. A local `.env.local` value overrides `.env`, so keep both aligned if you use it. Restart the Vite server after changing either file. During local development, Vite proxies `/api` requests to this origin so the browser does not block them with CORS. Production builds call the API directly, so the API must allow the deployed site's origin through CORS. Login credentials and bearer tokens are not stored in the repository or bundled into the site.
 
 ## Supabase foundation
 
@@ -30,11 +40,3 @@ npm run dev
 ```
 
 Create a production build with `npm run build` and preview it with `npm run preview`.
-
-## Demo sign-ins
-
-- Shopper: `aarohi@example.com` / `demo123`
-- Seller: `vendor@vashistreet.in` / `vendor123`
-- Admin: `admin@vashistreet.in` / `admin123`
-
-Seller applications and new product listings enter the admin review queue. The catalog is limited to fashion, beauty, accessories, gifts, and home decor.

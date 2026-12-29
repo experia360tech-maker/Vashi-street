@@ -7,7 +7,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react()],
-    base: '/Vashi-street/',
+    base: process.env.VERCEL ? '/' : '/Vashi-street/',
     server: {
       host: '0.0.0.0',
       port: 8776,

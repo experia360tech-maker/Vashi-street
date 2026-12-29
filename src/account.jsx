@@ -16,7 +16,7 @@ export function AddressFields({ address = {}, prefix = '' }) {
 }
 export function PasswordField({label='Password',name='password',autoComplete='new-password'}) {
   const [visible,setVisible] = useState(false);
-  return <label>{label}<span className="password-field"><input className="form-control" name={name} type={visible?'text':'password'} required minLength={6} autoComplete={autoComplete}/>
+  return <label>{label}<span className="password-field"><svg className="auth-input-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg><input className="form-control" name={name} type={visible?'text':'password'} required minLength={6} autoComplete={autoComplete}/>
     <button type="button" className="password-visibility" aria-label={(visible?'Hide ':'Show ')+label.toLowerCase()} title={visible?'Hide password':'Show password'} onClick={()=>setVisible(!visible)}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2.2 12s3.4-6.2 9.8-6.2S21.8 12 21.8 12 18.4 18.2 12 18.2 2.2 12 2.2 12Z"/><circle cx="12" cy="12" r="3.1"/>{!visible&&<path d="m3 3 18 18"/>}</svg></button></span></label>;
 }
 
@@ -68,16 +68,18 @@ export function AuthPage({go,dispatch,role='customer',initialMode='login',destin
     } catch(err) { setError(err.message); }
   }
 
-  const title = resetting?'Reset password':recovery?'Reset password':initialMode==='forgot'?'Forgot password':registering?(vendor?'Open your shop':'Create your account'):role==='customer'?'Sign in to your account':vendor?'Vendor sign in':'Admin sign in';
-  const storyTitle=role==='admin'?<>Vashistreet<br/>Admin <i>Portal</i></>:vendor?<>Sell on<br/><i>Vashistreet</i></>:<>Sign in to<br/>your <i>style hub</i></>;
-  const storyText=role==='admin'?'Manage your marketplace, products, orders and growth in one place.':vendor?'Grow your fashion business and manage products and orders from your vendor studio.':'Access your orders, wishlist and saved addresses.';
-  const panelDescription=role==='admin'?'Access your admin dashboard and manage your store.':vendor?'Access your vendor dashboard and manage your store, products, orders and growth.':'Access your orders, wishlist and exclusive offers.';
-  return <main className={`auth-page auth-page-${role}`}><div className="auth-story"><span className="kicker">{role==='admin'?'MARKETPLACE CONTROL':vendor?'VENDOR PORTAL':'WELCOME BACK'}</span><h1>{storyTitle}</h1><span className="auth-story-rule"/><p>{storyText}</p>{vendor&&<ul className="auth-story-points"><li>List your products with ease</li><li>Grow your brand</li><li>Track orders and payments</li></ul>}</div>
-    <div className="auth-panel"><Brand className="auth-brand-mark" centered />
-    <h2>{title}</h2><p className="auth-panel-description">{initialMode==='forgot'?'We’ll email a reset link if the account exists.':panelDescription}</p>{role==='admin'&&initialMode==='login'&&<span className="auth-security-pill">♢ &nbsp; Secure admin access</span>}
+  const roleLabel=role==='admin'?'Admin':vendor?'Vendor':'Customer';
+  const title = resetting?'Reset password':recovery?'Reset password':initialMode==='forgot'?'Forgot password':registering?(vendor?'Open your shop':'Create your account'):`${roleLabel} Sign In`;
+  const storyTitle=<>Vashistreet<br/>{roleLabel} <i>Portal</i></>;
+  const storyText=role==='admin'?'Manage your marketplace, products, orders and growth — all in one place.':vendor?'Manage your products, fulfill orders and grow your independent shop.':'Shop your favourites, track orders and manage your account in one place.';
+  const panelDescription=role==='admin'?'Access your admin dashboard and manage your store.':vendor?'Access your vendor studio and manage products and orders.':'Sign in to view your orders, wishlist and saved addresses.';
+  const capabilities=role==='admin'?[['◇','Manage','Products'],['▤','Track','Orders'],['▥','Monitor','Sales']]:vendor?[['◇','Manage','Products'],['▤','Track','Orders'],['▥','Grow','Your shop']]:[['▤','Track','Orders'],['♡','Save','Favourites'],['♙','Manage','Account']];
+  return <main className={`auth-page auth-page-${role}`} style={{'--auth-background-image':`url("${import.meta.env.BASE_URL}auth-fashion-backdrop.png")`}}><div className="auth-story"><span className="kicker">{role==='admin'?'MARKETPLACE CONTROL':vendor?'VENDOR PORTAL':'WELCOME BACK'}</span><h1>{storyTitle}</h1><span className="auth-story-rule"/><p>{storyText}</p></div>
+    <div className="auth-panel"><Brand className="auth-brand-mark brand-mark" centered />
+    <h2>{title}</h2><p className="auth-panel-description">{initialMode==='forgot'?'We’ll email a reset link if the account exists.':panelDescription}</p>{initialMode==='login'&&<span className="auth-security-pill">♢ &nbsp; Secure {roleLabel.toLowerCase()} access</span>}
     <form className="auth-form" onSubmit={submit} key={recovery?'reset':initialMode}>
       {registering && <><label>{vendor?'Owner name':'Full name'}<input name="name" required autoComplete="name"/></label><label>Mobile number<input name="phone" type="tel" required pattern="[+]?[0-9 ]{8,16}"/></label></>}
-      {!recovery && <label>Email address<input name={registering||resetting||initialMode==='forgot'||role!=='customer'?'email':'identity'} type="email" required autoComplete="email" defaultValue={new URLSearchParams(location.search).get('email')||''}/></label>}
+      {!recovery && <label>Email address<span className="auth-input-shell"><svg className="auth-input-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg><input name={registering||resetting||initialMode==='forgot'||role!=='customer'?'email':'identity'} type="email" required autoComplete="email" placeholder="Enter your email address" defaultValue={new URLSearchParams(location.search).get('email')||''}/></span></label>}
       {vendor && registering && <><label>Business name<input name="business" required/></label><label>Business phone<input name="business_phone" type="tel" required/></label><label>Tax number<input name="tax_number" required/></label><label>Business address<textarea name="address" required/></label><div className="field-grid"><label>City<input name="city" required/></label><label>State<input name="state" required/></label><label>Postal code<input name="postal_code" required/></label></div></>}
       {initialMode!=='forgot' && <PasswordField autoComplete={registering||resetting?'new-password':'current-password'}/>}
       {(registering||recovery||resetting) && <PasswordField name="confirm" label="Confirm password"/>}
@@ -86,7 +88,7 @@ export function AuthPage({go,dispatch,role='customer',initialMode='login',destin
       {error&&<p className="form-error" role="alert">{error}</p>}
       <button className="dark-button full">{registering?(vendor?'Submit application':'Create account'):resetting||recovery?'Save new password':initialMode==='forgot'?'Continue to reset':'Sign in'}</button>
     </form>
-    <div className="flow-actions auth-flow-actions">{initialMode!=='login' && <button className="plain-link" onClick={()=>go(loginPath)}>Back to sign in</button>}{initialMode==='login' && role!=='admin' && <button className="plain-link" onClick={()=>go(base+'/register')}>{vendor?'Register as a vendor':'Create an account'}</button>}</div><div className="auth-secure-note">♢ &nbsp; Your account is protected with industry-standard security and encryption.</div><div className="auth-capabilities">{(role==='admin'?['Manage products','Track orders','Monitor sales']:vendor?['List products','Manage orders','View dashboard']:['Track orders','Save favourites','Manage addresses']).map(item=><span key={item}>{item}</span>)}</div></div>
+    <div className="flow-actions auth-flow-actions">{initialMode!=='login' && <button className="plain-link" onClick={()=>go(loginPath)}>Back to sign in</button>}{initialMode==='login' && role!=='admin' && <button className="plain-link" onClick={()=>go(base+'/register')}>{vendor?'Register as a vendor':'Create an account'}</button>}</div><div className="auth-secure-note"><span aria-hidden="true">♢</span> &nbsp; Your account is protected with industry-standard security and encryption.</div><div className="auth-capabilities">{capabilities.map(([icon,verb,label])=><span key={label}><i aria-hidden="true">{icon}</i><b>{verb}</b>{label}</span>)}</div></div>
 
   </main>;
 }

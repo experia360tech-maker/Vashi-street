@@ -2,7 +2,9 @@ const configuredOrigin = import.meta.env.VITE_API_URL;
 const apiOrigin = configuredOrigin ? new URL(configuredOrigin).origin : '';
 // In local development, route through Vite's same-origin proxy to avoid browser CORS.
 // Production builds call the API origin directly and require the API's CORS allowlist.
-const apiBase = import.meta.env.DEV ? '/api/v1' : apiOrigin ? `${apiOrigin}/api/v1` : '';
+const apiBase = import.meta.env.DEV || import.meta.env.BASE_URL === '/'
+  ? '/api/v1'
+  : apiOrigin ? `${apiOrigin}/api/v1` : '';
 const tunnelHeaders = apiOrigin && new URL(apiOrigin).hostname.endsWith('.ngrok-free.dev')
   ? { 'ngrok-skip-browser-warning': 'true' } : {};
 let bearerToken;

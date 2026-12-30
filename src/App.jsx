@@ -14,6 +14,7 @@ const AdminPortal=lazy(()=>import('./portals.jsx').then(module=>({default:module
 const VendorPortal=lazy(()=>import('./portals.jsx').then(module=>({default:module.VendorPortal})));
 import { addPiece } from './cartActions.js';
 import Brand from './Brand.jsx';
+import PolicyPage from './PolicyPage.jsx';
 import { endpoints, hasApiConfig, mapAccount, mapAddress, mapCart, mapCategory, mapOrder, mapProduct, setApiToken, unwrapList, unwrapResource } from './api.js';
 import './app.css';
 
@@ -66,6 +67,7 @@ export default function App(){
  if(route==='vendor'&&section==='status')mainRoute=<VendorStatus go={go} dispatch={dispatch}/>;
  else if(route==='registration-success'||(route==='vendor'&&section==='registration-success'))mainRoute=<RegistrationResult go={go} vendor={route==='vendor'}/>;
  else if(route==='email-verified')mainRoute=<EmailVerifiedPage go={go} id={section} hash={detail}/>;
+ else if(['shipping-policy','privacy-policy','returns-and-refunds','terms-and-conditions'].includes(route))mainRoute=<PolicyPage path={'/'+route}/>;
  else if(studio&&Object.hasOwn(authModes,section))mainRoute=<AuthPage go={go} dispatch={dispatch} role={route} initialMode={authModes[section]}/>;
  else if(studio&&user?.role!==route)mainRoute=<AuthPage go={go} dispatch={dispatch} role={route}/>;
  else if(route==='vendor')mainRoute=<VendorPortal go={go} user={user} signOut={signOut}/>;
@@ -115,7 +117,7 @@ function SiteHeader({go,mobile,setMobile}) {
  </div></header>;
 }
 
-function SiteFooter({go,home=false}){const categories=useSelector(s=>s.categories.items).filter(isAvailableClothingCategory);const dispatch=useDispatch();return <footer className="shop-footer"><div className="footer-top"><div className="footer-pitch"><Brand className="brand-mark light" onClick={()=>go('/')} /><p>Clothing, style, and thoughtful finds<br/>for every day.</p>{!home&&<><form onSubmit={e=>{e.preventDefault();dispatch(notify({type:'error',message:'Newsletter sign-up is unavailable because no subscription API is configured.'}))}}><input type="email" required placeholder="Your email address"/><button>Join our edit ↗</button></form><small>New arrivals, thoughtful notes, a little inspiration.</small></>}</div><div><b>SHOP CLOTHING</b>{categories.map(({name:x})=><button key={x} onClick={()=>go('/category/'+slug(x))}>{x}</button>)}</div><div><b>HERE TO HELP</b><button onClick={()=>go('/profile')}>Your account</button><button onClick={()=>go('/profile')}>Orders & returns</button><button onClick={()=>go('/help/delivery')}>Delivery information</button><button onClick={()=>go('/help/faq')}>Frequently asked</button></div><div><b>SELL WITH US</b><button onClick={()=>go('/vendor')}>Vendor studio</button><button onClick={()=>go('/vendor/register')}>Become a seller</button><button onClick={()=>go('/admin')}>Marketplace team</button></div></div><div className="footer-bottom"><span>© 2026 Vashistreet Marketplace</span><span>Independent clothing labels. Made for real life.</span><span>UPI · Visa · Mastercard · COD</span></div></footer>}
+function SiteFooter({go,home=false}){const categories=useSelector(s=>s.categories.items).filter(isAvailableClothingCategory);const dispatch=useDispatch();return <footer className="shop-footer"><div className="footer-top"><div className="footer-pitch"><Brand className="brand-mark light" onClick={()=>go('/')} /><p>Clothing, style, and thoughtful finds<br/>for every day.</p>{!home&&<><form onSubmit={e=>{e.preventDefault();dispatch(notify({type:'error',message:'Newsletter sign-up is unavailable because no subscription API is configured.'}))}}><input type="email" required placeholder="Your email address"/><button>Join our edit ↗</button></form><small>New arrivals, thoughtful notes, a little inspiration.</small></>}</div><div><b>SHOP CLOTHING</b>{categories.map(({name:x})=><button key={x} onClick={()=>go('/category/'+slug(x))}>{x}</button>)}</div><div><b>HERE TO HELP</b><button onClick={()=>go('/profile')}>Your account</button><button onClick={()=>go('/profile')}>Orders & returns</button><button onClick={()=>go('/help/delivery')}>Delivery information</button><button onClick={()=>go('/help/faq')}>Frequently asked</button><button onClick={()=>go('/shipping-policy')}>Shipping Policy</button><button onClick={()=>go('/privacy-policy')}>Privacy Policy</button><button onClick={()=>go('/returns-and-refunds')}>Returns & Refunds</button><button onClick={()=>go('/terms-and-conditions')}>Terms & Conditions</button></div><div><b>SELL WITH US</b><button onClick={()=>go('/vendor')}>Vendor studio</button><button onClick={()=>go('/vendor/register')}>Become a seller</button><button onClick={()=>go('/admin')}>Marketplace team</button></div></div><div className="footer-bottom"><span>© 2026 Vashistreet Marketplace</span><span>Independent clothing labels. Made for real life.</span><span>UPI · Visa · Mastercard · COD</span></div></footer>}
 
 function HomePage({go}) {
  const dispatch=useDispatch();

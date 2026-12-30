@@ -819,6 +819,7 @@ object.document-preview{height:360px}
 .page-loading{min-height:35vh;display:grid;place-items:center;color:#766b63;font-size:14px}
 .required-mark{color:#b94b2f;font-weight:700}
 .required-label-text{display:inline-flex;align-items:baseline;gap:3px}
+.account-address-form .required-mark{display:inline-block;color:#a63821;font-size:1.3em;line-height:1}
 .shop-header .brand-mark.brand-lockup{gap:10px;font-size:32px}
 .shop-header .brand-mark .brand-symbol{width:42px;height:42px}
 @media(max-width:760px){.shop-header .brand-mark.brand-lockup{font-size:23px;gap:7px}.shop-header .brand-mark .brand-symbol{width:31px;height:31px}}

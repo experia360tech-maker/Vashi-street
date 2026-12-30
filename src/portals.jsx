@@ -1,17 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, endpoints, unwrapList, unwrapResource } from './api.js';
-import { money } from './account.jsx';
+import { money } from './accountShared.jsx';
 import Brand from './Brand.jsx';
 
 function useLoad(key, loader) {
   const [value,setValue]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
-  async function refresh(){setBusy(true);setError('');try{setValue(await loader())}catch(err){setError(err.message)}finally{setBusy(false)}}
-  useEffect(()=>{refresh()},[key]);
+  const requestId=useRef(0);
+  async function refresh(){const current=++requestId.current;setBusy(true);setError('');try{const result=await loader();if(current===requestId.current)setValue(result)}catch(err){if(current===requestId.current)setError(err.message)}finally{if(current===requestId.current)setBusy(false)}}
+  useEffect(()=>{refresh();return()=>{requestId.current+=1}},[key]);
   return {value,error,busy,refresh,setValue,setError};
 }
 function Panel({title,children,refresh,busy,error}) {return <section className="dash-card"><div className="dash-card-heading"><h2>{title}</h2><button onClick={refresh} disabled={busy}>Refresh</button></div>{error&&<p className="form-error" role="alert">{error}</p>}{busy&&!children?<p>Loading…</p>:children}</section>}
 const statusTones={pending:'warning',processing:'warning',in_review:'warning',confirmed:'info',approved:'success',active:'success',delivered:'success',paid:'success',published:'success',shipped:'primary',rejected:'danger',cancelled:'danger',disabled:'secondary',hidden:'secondary',refunded:'info'};
-function Rows({headers,rows}) {return <div className="table-responsive table-scroll"><table className="table table-striped table-hover align-middle"><thead className="table-light"><tr>{headers.map(x=><th scope="col" key={x}>{x}</th>)}</tr></thead><tbody>{rows.length?rows.map((row,i)=><tr key={row.id??i}>{row.cells.map((cell,j)=>{const state=typeof cell==='string'?cell.toLowerCase().replaceAll(' ','_'):'';return <td key={j}>{statusTones[state]?<span className={`badge text-bg-${statusTones[state]}`}>{labelFor(cell)}</span>:cell}</td>})}</tr>):<tr><td colSpan={headers.length} className="table-empty">No records returned by the API.</td></tr>}</tbody></table></div>}
+function Rows({headers,rows}) {return <div className="table-responsive table-scroll"><table className="table table-striped table-hover align-middle"><thead className="table-light"><tr>{headers.map(x=><th scope="col" key={x}>{x}</th>)}</tr></thead><tbody>{rows.length?rows.map((row,i)=><tr key={row.id??i}>{row.cells.map((cell,j)=>{const state=typeof cell==='string'?cell.toLowerCase().replaceAll(' ','_'):'';return <td key={j}>{statusTones[state]?<span className={`badge text-bg-${statusTones[state]}`}>{labelFor(cell)}</span>:cell}</td>})}</tr>):<tr><td colSpan={headers.length} className="table-empty">No records found.</td></tr>}</tbody></table></div>}
 function flattenData(value,path='',rows=[]) {
   if(value===null||value===undefined){if(path)rows.push({label:labelFor(path),value:'—'});return rows}
   if(Array.isArray(value)){if(!value.length){if(path)rows.push({label:labelFor(path),value:'No items'});return rows}value.slice(0,100).forEach((item,index)=>flattenData(item,`${path} ${index+1}`,rows));return rows}
